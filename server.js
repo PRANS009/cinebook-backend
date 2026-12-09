@@ -1,4 +1,9 @@
 import { app } from "./app.js";
+
+if (process.env.NODE_ENV === "production") {
+  await import("./database/bootstrap.js");
+}
+
 const port = Number(process.env.PORT || 5001);
 app.listen(port, (error) => {
   if (error) {
