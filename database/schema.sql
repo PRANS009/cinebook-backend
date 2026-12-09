@@ -29,4 +29,7 @@ CREATE TABLE IF NOT EXISTS booking_seats (
  FOREIGN KEY(booking_id,show_id) REFERENCES bookings(id,show_id)
 );
 CREATE UNIQUE INDEX IF NOT EXISTS active_reservation ON booking_seats(show_id,seat_number) WHERE active=1;
+CREATE TABLE IF NOT EXISTS app_meta (
+ key TEXT PRIMARY KEY, value TEXT NOT NULL
+);
 

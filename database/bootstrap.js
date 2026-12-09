@@ -1,9 +1,10 @@
-import { exec, one } from "./db.js";
+import { one, run } from "./db.js";
 import { seed } from "./seed.js";
 import { production } from "../config/env.js";
 
 // Seed a fresh deployment once; preserve users, shows, and bookings on restarts.
-if (!(await one("PRAGMA user_version")).user_version) {
+const seeded = await one("SELECT value FROM app_meta WHERE key='seeded'");
+if (!seeded) {
   if (
     production &&
     (await one(
@@ -13,5 +14,5 @@ if (!(await one("PRAGMA user_version")).user_version) {
     throw Error("Use a fresh production database without local demo accounts.");
   }
   await seed();
-  await exec("PRAGMA user_version=1");
+  await run("INSERT OR REPLACE INTO app_meta(key, value) VALUES('seeded', '1')");
 }
