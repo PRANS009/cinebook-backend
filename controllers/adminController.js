@@ -1,16 +1,19 @@
 import { all, one } from "../database/db.js";
 import { tickets } from "./bookingController.js";
-export const users = (req, res) =>
+
+export const users = async (req, res) =>
   res.json({
     success: true,
-    data: all(
+    data: await all(
       "SELECT id,name,email,role,created_at FROM users ORDER BY id DESC",
     ),
   });
-export const bookings = (req, res) =>
-  res.json({ success: true, data: tickets() });
-export function dashboard(req, res) {
-  const data = one(`
+
+export const bookings = async (req, res) =>
+  res.json({ success: true, data: await tickets() });
+
+export async function dashboard(req, res) {
+  const data = await one(`
     SELECT (SELECT COUNT(*) FROM movies) AS totalMovies,
            (SELECT COUNT(*) FROM users) AS totalUsers,
            (SELECT COUNT(*) FROM shows

@@ -11,7 +11,7 @@ test("Independent SQLite connections contest one recliner", async () => {
   process.env.DB_PATH = join(dir, "race.sqlite");
   process.env.JWT_SECRET = "random-test-fixture-for-parallel-requests";
   process.env.NODE_ENV = "test";
-  const { db, one } = await import("../database/db.js");
+  const { close, one } = await import("../database/db.js");
   const { seed } = await import("../database/seed.js");
   const { app } = await import("../app.js");
   try {
@@ -29,7 +29,7 @@ test("Independent SQLite connections contest one recliner", async () => {
         request(app, "POST", "/api/auth/login", { email, password }),
       ),
     );
-    const showId = one("SELECT max(id) id FROM shows").id;
+    const showId = (await one("SELECT max(id) id FROM shows")).id;
     const workers = logins.map(
       (r) =>
         new Worker(new URL("./reserve.worker.js", import.meta.url), {
@@ -42,16 +42,16 @@ test("Independent SQLite connections contest one recliner", async () => {
       workers.forEach((w) => w.postMessage("book"));
       const statuses = (await Promise.all(responses)).flat().sort();
       assert.deepEqual(statuses, [201, 409]);
-      assert.equal(one("SELECT COUNT(*) n FROM bookings").n, 1);
+      assert.equal((await one("SELECT COUNT(*) n FROM bookings")).n, 1);
       assert.equal(
-        one("SELECT COUNT(*) n FROM booking_seats WHERE active=1").n,
+        (await one("SELECT COUNT(*) n FROM booking_seats WHERE active=1")).n,
         1,
       );
     } finally {
       await Promise.all(workers.map((w) => w.terminate()));
     }
   } finally {
-    db.close();
+    await close();
     rmSync(dir, { recursive: true, force: true });
   }
 });

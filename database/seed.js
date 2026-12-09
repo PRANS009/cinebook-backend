@@ -3,7 +3,6 @@ import { pathToFileURL } from "node:url";
 import bcrypt from "../config/bcrypt.js";
 import {
   one,
-  all,
   run,
   transaction,
   today,
@@ -12,6 +11,7 @@ import {
 } from "./db.js";
 import { production } from "../config/env.js";
 import { writeShow } from "../controllers/showController.js";
+
 export async function seed() {
   const people = production
     ? [
@@ -27,7 +27,7 @@ export async function seed() {
         ["user@cinebook.com", "User@123", "Cinema Guest", "customer"],
       ];
   for (const [email, password, name, role] of people) {
-    if (production)
+    if (production) {
       requireThat(
         email &&
           email.includes("@") &&
@@ -38,7 +38,8 @@ export async function seed() {
         400,
         "Configure separate production administrator credentials.",
       );
-    const existing = one("SELECT role FROM users WHERE email=?", email);
+    }
+    const existing = await one("SELECT role FROM users WHERE email=?", email);
     if (existing) {
       requireThat(
         existing.role === role,
@@ -47,7 +48,7 @@ export async function seed() {
       );
       continue;
     }
-    run(
+    await run(
       "INSERT INTO users(email,password_hash,name,role) VALUES(?,?,?,?)",
       email,
       await bcrypt.hash(password, 10),
@@ -55,35 +56,32 @@ export async function seed() {
       role,
     );
   }
-  transaction(() => {
-    if (!one("SELECT id FROM movies LIMIT 1")) {
+  await transaction(async (tx) => {
+    if (!(await tx.one("SELECT id FROM movies LIMIT 1"))) {
       const catalog = JSON.parse(
         readFileSync(new URL("./catalog.json", import.meta.url)),
       );
-      catalog.forEach(
-        (
-          [title, genre, language, duration, rating, cast, date, description],
-          i,
-        ) => {
-          const poster = "/art/film-" + (i + 1) + ".jpg";
-          run(
-            "INSERT INTO movies(title,genre,language,duration,rating,cast,release_date,description,poster,backdrop,status) VALUES(?,?,?,?,?,?,?,?,?,?,?)",
-            title,
-            genre,
-            language,
-            duration,
-            rating,
-            cast,
-            date,
-            description,
-            poster,
-            i === 0 ? "/art/interstellar.jpg" : poster,
-            i >= 8 ? "Upcoming" : "Now Showing",
-          );
-        },
-      );
+      for (let i = 0; i < catalog.length; i++) {
+        const [title, genre, language, duration, rating, cast, date, description] =
+          catalog[i];
+        const poster = "/art/film-" + (i + 1) + ".jpg";
+        await tx.run(
+          "INSERT INTO movies(title,genre,language,duration,rating,cast,release_date,description,poster,backdrop,status) VALUES(?,?,?,?,?,?,?,?,?,?,?)",
+          title,
+          genre,
+          language,
+          duration,
+          rating,
+          cast,
+          date,
+          description,
+          poster,
+          i === 0 ? "/art/interstellar.jpg" : poster,
+          i >= 8 ? "Upcoming" : "Now Showing",
+        );
+      }
     }
-    const films = all(
+    const films = await tx.all(
       "SELECT * FROM movies WHERE status='Now Showing' ORDER BY id",
     );
     if (!films.length) return;
@@ -106,10 +104,11 @@ export async function seed() {
           startTime(b) <= Date.now() ||
           film.release_date > date ||
           screen > 100
-        )
+        ) {
           continue;
+        }
         try {
-          writeShow(b);
+          await writeShow(b, null, tx);
         } catch (e) {
           if (e.status !== 409) throw e;
         }
@@ -117,6 +116,7 @@ export async function seed() {
     }
   });
 }
+
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   await seed();
   console.log("CineBook database ready.");

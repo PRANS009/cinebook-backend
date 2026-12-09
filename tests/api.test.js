@@ -106,8 +106,10 @@ test("Competing customers, rollback, ownership, server price and history", async
   assert.equal(ticket.totalAmount, 350);
   assert.equal((await book(["B1", "D10"], tokens[1 - win])).status, 409);
   assert.equal(
-    one(
-      "SELECT count(*) n FROM booking_seats WHERE seat_number='B1' AND active=1",
+    (
+      await one(
+        "SELECT count(*) n FROM booking_seats WHERE seat_number='B1' AND active=1",
+      )
     ).n,
     0,
   );
@@ -150,7 +152,7 @@ test("Competing customers, rollback, ownership, server price and history", async
     ).body.data.totalRevenue,
     350,
   );
-  run("UPDATE shows SET show_date='2001-01-01' WHERE id=?", vars.showId);
+  await run("UPDATE shows SET show_date='2001-01-01' WHERE id=?", vars.showId);
   assert.equal((await book(["A4"], tokens[win])).status, 400);
   assert.equal(
     (await request(app, "PATCH", url + "/cancel", undefined, tokens[win]))

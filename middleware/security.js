@@ -1,17 +1,24 @@
 import jwt from "jsonwebtoken";
 import { secret } from "../config/env.js";
-import { one, requireThat } from "../database/db.js";
-export function authenticate(req, res, next) {
+import {
+  one,
+  requireThat,
+  isForeignKeyError,
+  isUniqueError,
+} from "../database/db.js";
+
+export async function authenticate(req, res, next) {
   try {
     const token = /^Bearer (\S+)$/.exec(req.headers.authorization || "")?.[1];
     const { sub } = jwt.verify(token, secret, { algorithms: ["HS256"] });
-    req.user = one("SELECT id,name,email,role FROM users WHERE id=?", sub);
+    req.user = await one("SELECT id,name,email,role FROM users WHERE id=?", sub);
     if (!req.user) throw Error();
     next();
   } catch {
     res.status(401).json({ success: false, message: "Please sign in again." });
   }
 }
+
 export const role = (allowed) => (req, res, next) => {
   requireThat(
     req.user.role === allowed,
@@ -20,6 +27,7 @@ export const role = (allowed) => (req, res, next) => {
   );
   next();
 };
+
 export function logger(req, res, next) {
   const path = req.path;
   res.on("finish", () =>
@@ -27,14 +35,15 @@ export function logger(req, res, next) {
   );
   next();
 }
+
 export function errorHandler(err, req, res, next) {
   let status = err.status || 500;
   let message = err.message;
-  if (err.errcode === 787 || err.errcode === 1811) {
+  if (isForeignKeyError(err)) {
     status = 409;
     message = "This record has related shows or tickets.";
   }
-  if (err.errcode === 2067) {
+  if (isUniqueError(err)) {
     status = 409;
     message = "This value is already reserved or registered.";
   }
