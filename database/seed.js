@@ -26,17 +26,31 @@ export async function seed() {
         ["admin@cinebook.com", "Admin@123", "Cinema Manager", "admin"],
         ["user@cinebook.com", "User@123", "Cinema Guest", "customer"],
       ];
-  for (const [email, password, name, role] of people) {
+  for (let [email, password, name, role] of people) {
     if (production) {
+      email = typeof email === "string" ? email.trim() : "";
+      requireThat(email.length > 0, 400, "Production ADMIN_EMAIL is missing.");
       requireThat(
-        email &&
-          email.includes("@") &&
-          password?.length >= 16 &&
-          !["admin@cinebook.com", "user@cinebook.com"].includes(
-            email.toLowerCase(),
-          ),
+        email.includes("@"),
         400,
-        "Configure separate production administrator credentials.",
+        "Production ADMIN_EMAIL must be a valid email address.",
+      );
+      requireThat(
+        !["admin@cinebook.com", "user@cinebook.com"].includes(
+          email.toLowerCase(),
+        ),
+        400,
+        "Production ADMIN_EMAIL cannot use local demo accounts (admin@cinebook.com or user@cinebook.com).",
+      );
+      requireThat(
+        typeof password === "string" && password.length > 0,
+        400,
+        "Production ADMIN_PASSWORD is missing.",
+      );
+      requireThat(
+        password.length >= 16,
+        400,
+        "Production ADMIN_PASSWORD must be at least 16 characters long.",
       );
     }
     const existing = await one("SELECT role FROM users WHERE email=?", email);
