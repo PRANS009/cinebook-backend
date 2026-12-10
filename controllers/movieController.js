@@ -66,7 +66,14 @@ export async function save(req, res) {
 }
 
 export async function remove(req, res) {
-  await movie(req.params.id);
-  await run("DELETE FROM movies WHERE id=?", req.params.id);
-  res.json({ success: true, data: null });
+  const deleted = await one(
+    "DELETE FROM movies WHERE id=? RETURNING id, title",
+    req.params.id,
+  );
+  requireThat(deleted, 404, "Movie not found.");
+  res.json({
+    success: true,
+    message: "Movie deleted successfully.",
+    data: deleted,
+  });
 }

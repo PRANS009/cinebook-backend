@@ -56,7 +56,18 @@ test("API workflow against Express and SQLite", async (t) => {
   await check("Read show", "GET", showPath, 200);
   await check("Update show", "PUT", showPath, 200, { ...show, show_time: "11:00" }, admin.token);
   await check("Delete unbooked show", "DELETE", showPath, 200, undefined, admin.token);
-  await check("Delete unscheduled movie", "DELETE", moviePath, 200, undefined, admin.token);
+  await t.test("Delete unscheduled movie", async () => {
+    const res = await request(app, "DELETE", "/api" + moviePath, undefined, admin.token);
+    assert.equal(res.status, 200);
+    assert.equal(res.body.success, true);
+    assert.equal(res.body.message, "Movie deleted successfully.");
+    assert.deepEqual(res.body.data, { id: movie.id, title: "Festival Screening" });
+  });
+  await t.test("Delete missing movie returns 404", async () => {
+    const res = await request(app, "DELETE", "/api" + moviePath, undefined, admin.token);
+    assert.equal(res.status, 404);
+    assert.equal(res.body.message, "Movie not found.");
+  });
 
   const shows = await check("List shows", "GET", "/shows", 200);
   const future = shows.find(s => Date.parse(s.show_date + "T" + s.show_time + ":00+05:30") > Date.now());
