@@ -1,12 +1,22 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { request } from "./transport.js";
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+const dir = mkdtempSync(join(tmpdir(), "cinebook-api-"));
+process.env.TURSO_DATABASE_URL = "file:" + join(dir, "test.sqlite");
+process.env.TURSO_AUTH_TOKEN = "";
 process.env.DB_PATH = ":memory:";
 process.env.NODE_ENV = "test";
 process.env.JWT_SECRET = "isolated-test-key-which-is-at-least-32-bytes";
 const { app } = await import("../app.js");
 const { seed } = await import("../database/seed.js");
-const { one, run } = await import("../database/db.js");
+const { one, run, close } = await import("../database/db.js");
+test.after(async () => {
+  await close();
+  rmSync(dir, { recursive: true, force: true });
+});
 await seed();
 const vars = {};
 test("API workflow against Express and SQLite", async (t) => {
@@ -87,7 +97,13 @@ test("API workflow against Express and SQLite", async (t) => {
   await reserve("Invalid seat", 400, { ...order, seats: ["E4"] });
   const ticket = await reserve("Reserve seats", 201);
   await reserve("Duplicate seat", 409);
-  await check("Booking history", "GET", "/bookings", 200, undefined, customer.token);
+  const history = await check("Booking history", "GET", "/bookings", 200, undefined, customer.token);
+  assert.deepEqual(ticket.seats, seats);
+  assert.deepEqual(history.find(b => b.bookingId === ticket.bookingId), ticket);
+  const updated = await check("Reserved seat map", "GET", "/shows/" + future.id + "/seats", 200);
+  for (const number of seats) {
+    assert.equal(updated.seats.find(s => s.number === number).available, false);
+  }
   await check("Digital ticket", "GET", "/bookings/" + ticket.bookingId, 200, undefined, customer.token);
   await cancel("Cancel ticket", ticket.bookingId);
   const rebooked = await reserve("Rebook released seats", 201);
@@ -115,7 +131,10 @@ test("Competing customers, rollback, ownership, server price and history", async
   const win = results.findIndex((r) => r.status === 201),
     ticket = results[win].body.data;
   assert.equal(ticket.totalAmount, 350);
+  const countBookings = async () => (await one("SELECT COUNT(*) n FROM bookings")).n;
+  const beforeConflict = await countBookings();
   assert.equal((await book(["B1", "D10"], tokens[1 - win])).status, 409);
+  assert.equal(await countBookings(), beforeConflict);
   assert.equal(
     (
       await one(

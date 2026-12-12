@@ -13,13 +13,14 @@ async function queryTickets(db, where = "", ...args) {
     `SELECT b.id AS bookingId, b.booking_reference, b.user_id, b.show_id, b.total_amount,
             b.booking_status AS status, b.payment_status, s.cinema_name, s.screen,
             s.show_date, s.show_time, m.title, m.poster,
-            json_group_array(bs.seat_number ORDER BY bs.id) FILTER (WHERE bs.id IS NOT NULL) AS seatList
+            (SELECT json_group_array(seat_number)
+               FROM (SELECT bs.seat_number FROM booking_seats bs
+                      WHERE bs.booking_id=b.id ORDER BY bs.id)) AS seatList
        FROM bookings b
        JOIN shows s ON s.id=b.show_id
        JOIN movies m ON m.id=s.movie_id
-       LEFT JOIN booking_seats bs ON bs.booking_id=b.id
        ${where}
-       GROUP BY b.id ORDER BY b.id DESC`,
+       ORDER BY b.id DESC`,
     ...args,
   );
   return rows.map(({ total_amount, seatList, ...b }) => ({

@@ -48,7 +48,13 @@ export function errorHandler(err, req, res, next) {
     message = "This value is already reserved or registered.";
   }
   if (status === 500) {
-    console.error(err.name, err.code);
+    console.error("Request failed", {
+      method: req.method,
+      route: req.route?.path,
+      error: err.name,
+      code: err.code,
+      ...(Number.isInteger(err.statementIndex) && { statementIndex: err.statementIndex }),
+    });
     message = "An internal error occurred.";
   }
   res.status(status).json({ success: false, message });

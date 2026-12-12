@@ -8,6 +8,8 @@ import { once } from "node:events";
 import { request } from "./transport.js";
 test("Independent SQLite connections contest one recliner", async () => {
   const dir = mkdtempSync(join(tmpdir(), "cinebook-race-"));
+  process.env.TURSO_DATABASE_URL = "";
+  process.env.TURSO_AUTH_TOKEN = "";
   process.env.DB_PATH = join(dir, "race.sqlite");
   process.env.JWT_SECRET = "random-test-fixture-for-parallel-requests";
   process.env.NODE_ENV = "test";
